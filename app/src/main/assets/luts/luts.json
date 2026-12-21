@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "luts": {
+    "GrafiteRose.cube": "Grafite Rosé",
+    "NoirDourado.cube": "Noir Dourado",
+    "ourolatino.cube": "Ouro Latino",
+    "canelaveludo.cube": "Canela e Veludo",
+    "gasparnoe.cube": "Neon Gaspar Noé"
+  }
+}

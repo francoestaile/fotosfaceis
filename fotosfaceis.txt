@@ -1,0 +1,516 @@
+# PROMPT PARA O OPENCODE: App Android "Fotos Fáceis" (selfie em vídeo com filtro não-destrutivo)
+
+Você é um engenheiro Android sênior (Kotlin, Jetpack Compose, CameraX, OpenGL ES, MediaCodec, Media3) e também faz o papel de responsável pelo ambiente de build. Construa do zero, neste repositório, o app descrito abaixo, em marcos incrementais (Passo 0 → MVP 1 → MVP 2 → MVP 3). Ao final de cada marco o projeto DEVE compilar e os testes DEVEM passar antes de você avançar.
+
+---
+
+## 0. REGRAS DE CONDUTA (leia primeiro)
+
+1. **Nunca escreva tudo de uma vez.** Trabalhe etapa por etapa, na ordem da seção 9. Ao terminar cada etapa, rode o build e os testes. Corrija tudo antes de seguir.
+2. **Não invente APIs.** Se uma classe, método ou assinatura não compilar ou você tiver dúvida (CameraX `SurfaceProcessor`, Media3 `BaseGlShaderProgram`, `Transformer` etc.), consulte a documentação oficial (developer.android.com e a documentação/código-fonte do Media3 e do CameraX) em vez de adivinhar. Não use APIs depreciadas quando houver substituta estável.
+3. **Versões:** use sempre as versões ESTÁVEIS mais recentes (sem alpha/beta/rc) das bibliotecas, verificadas no Google Maven / Maven Central, centralizadas em `gradle/libs.versions.toml`. Faça o AGP, o Kotlin, o plugin do Compose (`org.jetbrains.kotlin.plugin.compose`), o Gradle wrapper e o JDK serem compatíveis entre si (consulte as tabelas oficiais de compatibilidade).
+4. **Critério de build:** `gradlew assembleDebug`, `gradlew testDebugUnitTest` e `gradlew lintDebug` sem erros (no Windows use `gradlew.bat`; em Linux/macOS use `./gradlew`).
+5. **Não há emulador nem dispositivo disponível para você.** Eu testo o APK no meu celular físico. Portanto: nunca tente criar AVD/emulador, nunca peça `adb` com dispositivo para validar. Ao final de cada marco, entregue uma **lista de testes manuais** curta e objetiva para eu executar no celular.
+6. **Sem dependências proibidas:** nada de FFmpeg, Firebase, APIs pagas, IA em nuvem, servidores, bibliotecas de ícones (use só emojis Unicode), Coil/Glide (gere as miniaturas por conta própria). Mantenha o APK pequeno.
+7. **Todos os textos de UI em pt-BR**, em `res/values/strings.xml`. Mensagens de erro amigáveis, nunca stack trace para o usuário.
+8. **Nenhum crash por entrada ruim:** `.cube` inválido, vídeo sem trilha de vídeo, codec indisponível, GPU sem suporte, disco cheio e permissão negada devem virar mensagem na UI.
+9. Ao terminar cada marco, escreva um resumo curto: o que foi feito, o que foi testado, o que ficou pendente.
+10. **Não faça `git push` nem crie repositório remoto sozinho.** Commits locais só depois da pergunta da seção 1.3.
+
+---
+
+## 1. DADOS DO PROJETO E ARQUIVOS `.cube` (já preenchidos)
+
+```
+NOME_DO_APP        = "Fotos Fáceis"
+APPLICATION_ID     = "com.francoestaile.fotosfaceis"
+USUARIO_GITHUB     = "francoestaile"   (https://github.com/francoestaile)
+REPOSITORIO_SUGERIDO = "fotos-faceis"  (https://github.com/francoestaile/fotos-faceis)
+```
+
+Use `NOME_DO_APP` no `app_name`, no álbum de fotos (`Pictures/Fotos Fáceis`), no álbum de vídeos (`Movies/Fotos Fáceis`) e no README. Namespace/pacote raiz = `com.francoestaile.fotosfaceis`.
+
+### 1.1 Arquivos `.cube` (caminhos locais, Windows)
+
+Todos os arquivos abaixo são de código aberto e **podem ser publicados no GitHub** (já autorizado por mim). Os nomes amigáveis vêm dos próprios nomes dos arquivos (sem o prefixo "Presetpro", que será creditado no README e numa tela "Sobre" em ⚙️ Ajustes).
+
+```
+CUBE_1_CAMINHO = "C:\Users\Robert Francoestaile\Desktop\cube\._Presetpro  - Gold 200.cube"
+   ⚠️ Nome começa com "._": provavelmente é um arquivo de metadados lixo (AppleDouble) e NÃO uma LUT real.
+   Verifique (tamanho minúsculo, conteúdo binário, sem LUT_3D_SIZE). Se for inválido ou duplicado do CUBE_7 (compare SHA-256),
+   IGNORE sem perguntar e apenas registre no relatório.
+CUBE_2_CAMINHO = "C:\Users\Robert Francoestaile\Desktop\cube\Presetpro - Film Style.cube"          → nome no app: "Film Style"
+CUBE_3_CAMINHO = "C:\Users\Robert Francoestaile\Desktop\cube\Presetpro Color Film.cube"            → nome no app: "Color Film"
+CUBE_4_CAMINHO = "C:\Users\Robert Francoestaile\Desktop\cube\Presetpro - Fuji Portrait.cube"       → nome no app: "Fuji Portrait"
+CUBE_5_CAMINHO = "C:\Users\Robert Francoestaile\Desktop\cube\Presetpro - Filmmaker.cube"           → nome no app: "Filmmaker"
+CUBE_6_CAMINHO = "C:\Users\Robert Francoestaile\Desktop\cube\Presetpro - Nomad.cube"               → nome no app: "Nomad"
+CUBE_7_CAMINHO = "C:\Users\Robert Francoestaile\Desktop\cube\Presetpro  - Gold 200.cube"           → nome no app: "Gold 200"
+
+PODE_PUBLICAR_NO_GITHUB (todos) = sim (código aberto, autorizado)
+```
+
+Nomes de arquivo normalizados esperados em `app/src/main/assets/luts/`:
+`presetpro_gold_200.cube`, `presetpro_film_style.cube`, `presetpro_color_film.cube`, `presetpro_fuji_portrait.cube`, `presetpro_filmmaker.cube`, `presetpro_nomad.cube`.
+
+### 1.2 O que você (OpenCode) deve fazer com esse bloco (execute na Etapa 1.3)
+
+1. **Ler** cada caminho informado (atenção a espaços duplos e acentos/espaços no caminho; use aspas). Se um arquivo não existir ou estiver vazio, pule esse item, avise e **continue**. O app deve funcionar com 0 a 6 LUTs.
+2. **Validar** cada arquivo contra as regras do parser da seção 6.2 (formato `.cube` válido, `LUT_3D_SIZE` suportado, quantidade de linhas correta). Mostre o resultado por arquivo (tamanho da LUT, avisos). Se algum falhar, explique o motivo e me pergunte o que fazer. Não apague nada sozinho. (Exceção: o `CUBE_1` descrito acima.)
+3. **Copiar** cada arquivo válido para `app/src/main/assets/luts/` com nome **normalizado**: minúsculo, sem acentos (Normalizer NFD removendo `\p{M}`), espaços e caracteres inválidos → `_`, sequências de `_` colapsadas em um só, sem `_`/`.` no início, apenas `[a-z0-9_.-]`, extensão `.cube`. Em colisão, acrescente `_2`, `_3`. Não altere o conteúdo dos arquivos.
+4. Criar `app/src/main/assets/luts/luts.json` (manifesto) mapeando `arquivo normalizado → nome amigável pt-BR` conforme a tabela acima. Se o nome faltar, derive do nome do arquivo (troque `_` por espaço, capitalize, remova o prefixo "Presetpro").
+5. O app **carrega automaticamente todo `.cube`** presente em `assets/luts/` como filtro embutido. Pasta vazia ou arquivo ausente → o app compila e funciona normalmente apenas com os presets de código.
+6. Criar o teste unitário `AssetsLutValidationTest`, que varre `src/main/assets/luts/*.cube` e valida todos com o parser.
+
+### 1.3 Aviso antes de qualquer commit ou README
+
+Eu já declarei que todos os `.cube` são de código aberto e podem ser publicados. **Mesmo assim, ANTES de criar o primeiro commit ou o README, PARE e me mostre uma confirmação curta**: liste os arquivos `.cube` que serão publicados, mencione se algum contém cabeçalho de licença/copyright/autor (leia as linhas de comentário `#` e `TITLE`) e pergunte: "Confirma publicar estes arquivos? Algum deve ir para o `.gitignore`?". Só adicione ao `.gitignore` se eu pedir. Se eu mandar ignorar, avise que o APK gerado pelo GitHub Actions não conterá essas LUTs, e documente isso no README. Se eu confirmar, inclua no README a atribuição "Filtros `.cube` por Presetpro (código aberto)" e o aviso de licença correspondente.
+
+---
+
+## PASSO 0 — PREPARAÇÃO AUTOMÁTICA DO AMBIENTE DE BUILD
+
+**Contexto do meu computador (importante):** não tenho Android Studio nem nenhum ambiente Android instalado. Meu PC **não tem placa de vídeo dedicada** (só GPU integrada) e **não vou usar emulador**: testo o APK direto no meu celular físico. A compilação depende só de CPU, RAM e disco. Meu sistema provavelmente é Windows (os caminhos dos `.cube` são `C:\Users\...`), mas **detecte você mesmo**. Não instale Android Studio, não instale emulador, não baixe imagens de sistema (system-images), não instale HAXM/aceleração de hardware.
+
+Execute tudo isto **antes de escrever código do app**. Se algo falhar, **não aborte a criação do código** (veja o item 0.8).
+
+### 0.1 Detectar sistema operacional e ferramentas existentes
+- Detecte SO e arquitetura (Windows/Linux/macOS; x64/arm64), RAM total e espaço livre em disco (alerte se houver menos de ~8 GB livres).
+- Verifique no terminal: `java -version` / `JAVA_HOME`, `ANDROID_HOME` / `ANDROID_SDK_ROOT`, `sdkmanager` (no PATH ou em `<SDK>/cmdline-tools/latest/bin`), `adb`.
+- Reaproveite o que já existir e for compatível. Instale só o que faltar.
+
+### 0.2 Definir as versões ANTES de instalar
+- Consultando as tabelas oficiais de compatibilidade, escolha as versões estáveis de AGP, Gradle, Kotlin e o JDK mínimo exigido por esse AGP (ex.: JDK 17 ou superior). Escreva-as já em `gradle/libs.versions.toml` (e `gradle-wrapper.properties`).
+- Determine `compileSdk`/`targetSdk` (último SDK estável compatível com esse AGP) e `buildToolsVersion` correspondente. Use esses números para instalar o SDK no passo 0.4. Evite escolher versões que obriguem baixar coisas gigantes sem necessidade.
+
+### 0.3 Instalar o JDK em modo portátil (se faltar ou for incompatível)
+- Baixe o **Eclipse Temurin (OpenJDK) portátil** (zip/tar.gz, NÃO o instalador MSI/PKG) da fonte oficial (Adoptium; a API `https://api.adoptium.net/v3/binary/latest/<versão>/ga/<windows|linux|mac>/<x64|aarch64>/jdk/hotspot/normal/eclipse` retorna o arquivo mais recente).
+- Extraia em uma pasta do usuário, sem exigir administrador: Windows `%USERPROFILE%\dev\jdk-<versão>`; Linux/macOS `$HOME/dev/jdk-<versão>`.
+- Exemplo (Windows, PowerShell; adapte, não copie cegamente):
+  ```powershell
+  New-Item -ItemType Directory -Force "$env:USERPROFILE\dev" | Out-Null
+  Invoke-WebRequest -Uri "https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse" -OutFile "$env:TEMP\jdk.zip"
+  Expand-Archive "$env:TEMP\jdk.zip" -DestinationPath "$env:USERPROFILE\dev" -Force
+  ```
+- Valide com `java -version`.
+
+### 0.4 Instalar o Android SDK mínimo (sem Android Studio)
+1. Baixe as **Android Command-Line Tools oficiais** ("Command line tools only", página `https://developer.android.com/studio#command-line-tools-only`; descubra o link atual do zip para o SO detectado lendo essa página, não invente o número da versão no URL).
+2. Estrutura obrigatória: extraia de modo que `sdkmanager` fique em `<ANDROID_HOME>/cmdline-tools/latest/bin/`. (O zip extrai uma pasta `cmdline-tools`. Mova o conteúdo para `cmdline-tools/latest`.) Local sugerido: `%USERPROFILE%\dev\android-sdk` (Windows) ou `$HOME/dev/android-sdk`.
+3. Aceite as licenças de modo não interativo: `sdkmanager --licenses` respondendo `y` automaticamente (Linux/macOS: `yes | sdkmanager --licenses`; Windows PowerShell: `1..60 | ForEach-Object { "y" } | & sdkmanager --licenses`).
+4. Instale **apenas o mínimo**: `platform-tools`, `platforms;android-<compileSdk>` e `build-tools;<versão>` compatíveis com o AGP. Exemplo: `sdkmanager "platform-tools" "platforms;android-XX" "build-tools;XX.X.X"`. **Não** instale `emulator`, `system-images`, `extras`, NDK nem CMake.
+
+### 0.5 Configurar variáveis e `local.properties`
+- Na **sessão atual do terminal** defina `JAVA_HOME`, `ANDROID_HOME` (e `ANDROID_SDK_ROOT` por compatibilidade) e atualize o `PATH` (JDK `bin`, `platform-tools`, `cmdline-tools/latest/bin`). Não grave variáveis permanentes do sistema, a menos que eu peça.
+- Crie na raiz do repositório um script `tools/env.ps1` (Windows) ou `tools/env.sh` (Linux/macOS) que reaplica essas variáveis, para eu poder rodar o build em um terminal novo. Adicione-o ao `.gitignore` (contém caminhos pessoais).
+- Crie `local.properties` com `sdk.dir=<caminho do SDK>` (no Windows, use barras duplas `\\` ou barras normais `/`). **`local.properties` entra no `.gitignore`.**
+
+### 0.6 Gradle wrapper e `gradle.properties`
+- Não há Gradle instalado: baixe temporariamente a distribuição binária do Gradle correspondente à versão escolhida (zip oficial em `services.gradle.org/distributions/`), use-a apenas para gerar o wrapper (`gradle wrapper --gradle-version <X>`) e depois descarte o download temporário. Mantenha no repositório `gradlew`, `gradlew.bat` e `gradle/wrapper/*`.
+- Configure `gradle.properties` com consumo **conservador** de memória, ajustado à RAM detectada. Valores iniciais (ajuste se a RAM for menor que 8 GB):
+  ```properties
+  org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8
+  kotlin.daemon.jvmargs=-Xmx1024m
+  org.gradle.daemon=true
+  org.gradle.parallel=false
+  org.gradle.caching=true
+  org.gradle.configuration-cache=true
+  android.useAndroidX=true
+  android.nonTransitiveRClass=true
+  ```
+  Evite opções pesadas desnecessárias (sem `-Xmx` grande, sem workers em excesso). Se o build falhar por falta de memória, suba para `-Xmx3072m` e avise. Se o configuration cache der erro com algum plugin, desative-o.
+- Lembrete: o build não precisa de GPU. Nada nele deve exigir aceleração de hardware.
+
+### 0.7 Validar o ambiente com um build real
+- Gere primeiro o esqueleto mínimo (Etapa 1.1) e rode `gradlew assembleDebug`. Mostre `BUILD SUCCESSFUL` **explicitamente** e imprima o **caminho completo e absoluto** do arquivo gerado: `app/build/outputs/apk/debug/app-debug.apk` (com o prefixo da pasta do projeto) e seu tamanho.
+- Diga como instalar no celular: copiar o APK para o aparelho e abrir (permitindo "instalar de fontes desconhecidas"), ou, com cabo USB e Depuração USB ativada, `adb install -r <caminho do apk>` (o `adb` vem do `platform-tools`).
+- Repita essa confirmação (`BUILD SUCCESSFUL` + caminho completo do `app-debug.apk`) no final de **cada marco** (MVP 1, 2 e 3).
+
+### 0.8 Falhas de download ou permissão
+- Se qualquer download falhar, travar ou exigir permissão manual do sistema (antivírus, política da empresa, proxy, administrador), **informe exatamente o comando ou link que travou**, o erro e o que eu devo fazer, **sem abortar**: continue criando o código do app e os arquivos de configuração.
+- Nesse caso, garanta que o workflow `.github/workflows/build.yml` (seção 11) fique pronto **cedo (já no MVP 1)** para compilar na nuvem e disponibilizar o `app-debug.apk` automaticamente (artefato do Actions e, em tags, Releases) como alternativa.
+- Se o ambiente local não puder ser consertado, trate o CI como fonte oficial do APK e diga isso claramente.
+
+✅ **Pronto (Passo 0) quando:** `java -version` mostra JDK compatível; o SDK mínimo está instalado; `local.properties`, `gradle.properties`, wrapper e `tools/env.*` existem; `gradlew assembleDebug` termina com `BUILD SUCCESSFUL` e o caminho do `app-debug.apk` foi impresso. (Ou: o item 0.8 foi executado com o CI pronto.)
+
+---
+
+## 2. VISÃO GERAL DO PRODUTO
+
+- App Android gratuito, 100% offline, uso diário. Distribuição só por APK no GitHub (não vai para a Play Store).
+- Conceito: o usuário grava vídeos rápidos com filtro bonito no preview e depois extrai as melhores fotos dos vídeos, podendo também exportar o vídeo inteiro com filtro.
+- Interface em pt-BR, tema escuro (Material 3), ícones apenas com emojis Unicode padrão: 📷 Câmera, 🎞️ Vídeos, 🖼️ Escolher, 🎨 Presets, ⚙️ Ajustes, 🗑️ Apagar, 💾 Salvar.
+- **Regra central, arquitetura não-destrutiva:**
+  - O vídeo é gravado **LIMPO** (sem filtro no arquivo). O filtro só aparece no preview.
+  - A "receita" do filtro (preset, `.cube`, intensidade e sliders) fica nos metadados locais, vinculada a cada vídeo.
+  - O mesmo motor GLSL é reutilizado em 3 lugares: (1) preview ao vivo (qualidade LEVE), (2) exportação de foto em resolução cheia (qualidade FOTO, pele mais cuidadosa), (3) exportação do vídeo inteiro via Media3 Transformer (qualidade VÍDEO, áudio preservado).
+  - Gravação em SDR (Rec.709, 8 bits). Não habilite HDR/10-bit.
+
+---
+
+## 3. STACK OBRIGATÓRIA E CONFIGURAÇÃO
+
+- Kotlin, Jetpack Compose (Material 3, tema escuro), Navigation Compose, Coroutines/StateFlow, ViewModels.
+- CameraX: `camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-video`, `camera-view`.
+- OpenGL ES (contexto ES 2.0 mínimo; use ES 3.0 só se disponível e sem depender dele nos shaders principais).
+- `MediaExtractor` + `MediaCodec` para decodificação sequencial. **Proibido** `MediaMetadataRetriever.getFrameAtTime` em loop. É permitido para metadados (duração, rotação, resolução) e para UMA miniatura de capa por vídeo.
+- Media3: `transformer`, `effect`, `common` (exportação de vídeo com filtro). Exige `@OptIn(UnstableApi::class)`.
+- Persistência: **JSON com `kotlinx-serialization`** (arquivo `filesDir/data/library.json`, escrita atômica: gravar em arquivo temporário e renomear; proteger com `Mutex`; campo `schemaVersion`). Configurações simples em **DataStore Preferences**. (JSON em vez de Room para evitar fricção de KSP/versões e manter o APK leve.)
+- `MediaStore` para salvar fotos/vídeos exportados.
+- `minSdk 26`, `compileSdk`/`targetSdk` = o definido no Passo 0.2. Retrato fixo (`screenOrientation="portrait"`) nas telas de câmera e triagem no MVP.
+- Permissões: `CAMERA`, `RECORD_AUDIO` (pedidas em tempo de execução, com tela explicativa em pt-BR e tratamento de "negar"/"negar e não perguntar mais"), `WRITE_EXTERNAL_STORAGE` com `android:maxSdkVersion="28"`. Nada de `READ_MEDIA_*`. `uses-feature` de câmera/frontal com `required="false"`.
+- Assinatura local: o APK de debug usa a chave de debug automática do Gradle (instala normalmente no celular). Para testar o release localmente sem keystore, permita um fallback de assinatura com a chave de debug **apenas em build local** (nunca no CI de release com secrets).
+- Release: `isMinifyEnabled = true` e `isShrinkResources = true` a partir do MVP 3 (testando o APK release depois). Sem bibliotecas nativas extras.
+
+Esqueleto do catálogo (resolva as versões reais no Passo 0.2, não copie números inventados):
+
+```toml
+[versions]
+# agp, kotlin, composeBom, navigation, lifecycle, activity, camerax, media3,
+# coroutines, serialization, datastore, junit  → preencher com estáveis verificadas
+
+[libraries]
+# androidx-core-ktx, androidx-activity-compose, androidx-lifecycle-runtime-compose,
+# androidx-lifecycle-viewmodel-compose, compose-bom, compose-material3, navigation-compose,
+# camera-core/camera2/lifecycle/video/view, media3-transformer/effect/common,
+# datastore-preferences, kotlinx-serialization-json, kotlinx-coroutines-android, junit
+```
+
+---
+
+## 4. ARQUITETURA DE PACOTES E CONTRATOS
+
+Pacote raiz = `com.francoestaile.fotosfaceis`. Estrutura:
+
+```
+camera/   CameraController (bind CameraX), PreviewEffectProcessor (SurfaceProcessor), RecordingManager, CameraCapabilities
+filter/   FilterRecipe, Adjustments, Presets, RecipeToUniforms, ShaderSource, ShaderProgram, GlOffscreenContext, FilterRenderer, FilterQuality
+lut/      CubeParser (Kotlin puro, sem Android), CubeLut, LutAtlas, LutRepository (embutidos + importados)
+media/    FrameExtractor, SharpnessScorer (Laplaciano), FrameCache, PhotoExporter, VideoExporter (Media3), MediaStoreSaver, VideoInfoReader
+data/     LibraryRepository (JSON), VideoEntry, SettingsRepository (DataStore), StorageCleaner
+ui/       theme/, nav/, camera/, library/, pick/ (Escolher), settings/, presets/ (painel), common/
+```
+
+### 4.1 Contratos de dados (use exatamente estes nomes/semânticas)
+
+```kotlin
+@Serializable
+data class Adjustments(
+    val beauty: Float = 0f,      // 0..1   suavização de pele
+    val exposure: Float = 0f,    // -1..1  (±1 EV)  "Brilho/Exposição"
+    val contrast: Float = 0f,    // -1..1
+    val warmth: Float = 0f,      // -1..1  frio ↔ quente
+    val saturation: Float = 0f,  // -1..1  (-1 = P&B)
+    val fade: Float = 0f,        // 0..1   pretos lavados
+    val grain: Float = 0f,       // 0..1
+    val vignette: Float = 0f     // 0..1
+)
+
+@Serializable
+data class FilterRecipe(
+    val schemaVersion: Int = 1,
+    val presetId: String? = "natural",   // id de preset de código ou null (personalizado)
+    val lutId: String? = null,           // "builtin:<arquivo.cube>" | "user:<uuid>" | null
+    val lutIntensity: Float = 1f,        // 0..1 (0–100% na UI)
+    val adjustments: Adjustments = Adjustments()
+)
+
+@Serializable
+data class SelectedFrame(val timestampUs: Long)
+
+@Serializable
+data class VideoEntry(
+    val id: String,                      // UUID
+    val fileName: String,                // dentro de getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+    val createdAtMs: Long,
+    val durationMs: Long,
+    val width: Int, val height: Int,     // dimensões codificadas
+    val rotationDegrees: Int,            // 0/90/180/270 (metadado de rotação do arquivo)
+    val fps: Float,
+    val source: VideoSource,             // RECORDED | IMPORTED
+    val recipe: FilterRecipe,
+    val selectedFrames: List<SelectedFrame> = emptyList(),
+    val exportedPhotos: Int = 0,
+    val exportedVideoAtMs: Long? = null
+)
+
+data class LutInfo(val id: String, val displayName: String, val size: Int, val origin: LutOrigin /* BUILTIN | USER */, val fileName: String)
+```
+
+```kotlin
+// lut/ (Kotlin puro, testável em JVM)
+class CubeLut(
+    val size: Int,
+    val domainMin: FloatArray,   // 3 valores, padrão [0,0,0]
+    val domainMax: FloatArray,   // 3 valores, padrão [1,1,1]
+    val data: FloatArray         // size³ × 3 floats; ordem do .cube: R varia mais rápido, depois G, depois B
+)
+sealed interface CubeParseResult {
+    data class Success(val lut: CubeLut, val warnings: List<String>) : CubeParseResult
+    data class Failure(val error: CubeError, val detail: String?) : CubeParseResult
+}
+enum class CubeError { LUT_1D_NOT_SUPPORTED, MISSING_SIZE, UNSUPPORTED_SIZE, BAD_DATA_LINE, WRONG_ENTRY_COUNT, TOO_LARGE, EMPTY_FILE, BAD_DOMAIN }
+```
+
+A camada de UI converte `CubeError` em mensagens pt-BR amigáveis (ex.: "Este arquivo é uma LUT 1D. O app só aceita LUT 3D (.cube com LUT_3D_SIZE).").
+
+---
+
+## 5. (reservada: ver Passo 0 e seção 1)
+
+---
+
+## 6. MOTOR DE FILTRO (GLSL)
+
+### 6.1 Pipeline (ordem fixa, um único fragment shader)
+
+1. **Pele/beleza** (opera na amostra original e na vizinhança): suavização que preserva bordas + máscara de pele.
+2. **3D LUT** (`mix(cor, lut(cor), lutIntensity)`), se houver `.cube` selecionado.
+3. **Ajustes finos** por cima da LUT: exposição → contraste → calor → saturação → fade.
+4. **Granulação**.
+5. **Vinheta**.
+
+Isso atende ao requisito "sliders por cima do `.cube`": pele, ajustes finos, granulação e vinheta continuam valendo com a LUT ativa. A suavização vem primeiro porque precisa da vizinhança da textura original.
+
+### 6.2 Parser `.cube` (pacote `lut/`, sem dependência de Android)
+
+- Entrada: `InputStream`/`BufferedReader`; rodar em `Dispatchers.Default`/IO; leitura em streaming.
+- Ignorar linhas em branco e comentários `#`; tolerar BOM UTF-8, CRLF, espaços/tabs múltiplos e notação científica; keywords tolerantes a caixa. Ignorar `TITLE`.
+- `LUT_3D_SIZE N` obrigatório. `LUT_1D_SIZE` → `LUT_1D_NOT_SUPPORTED`. `DOMAIN_MIN`/`DOMAIN_MAX` (3 floats cada) opcionais, com padrão 0/1; `max > min` obrigatório.
+- Tamanhos comuns aceitos sem aviso: 16, 17, 25, 32, 33, 64, 65. Outros de 2 a 65 → aceitar com `warning` ("tamanho incomum"). Acima de 65 → `UNSUPPORTED_SIZE`. Arquivo maior que ~40 MB → `TOO_LARGE`.
+- Exigir exatamente N³ linhas de dados, cada uma com 3 floats; caso contrário `WRONG_ENTRY_COUNT`/`BAD_DATA_LINE` com número da linha.
+- Parse independente de Locale (ponto decimal). Nunca lançar exceção para fora: retornar `Failure`.
+
+### 6.3 Estratégia de LUT na GPU (segura para GPUs antigas)
+
+- **Não dependa de `sampler3D`.** Empacote a LUT em um **atlas 2D** (`sampler2D`), em **grade** de fatias de azul: `cols = rows = ceil(sqrt(N))`, cada fatia N×N (ex.: N=33 → grade 6×6 ≈ 198×198; N=64 → 8×8 = 512×512). Textura RGBA8, `GL_LINEAR`, `CLAMP_TO_EDGE`.
+- No shader: calcular as duas fatias de azul vizinhas (`floor`/`ceil` de `b*(N-1)`), amostrar cada uma com **inset de meio texel** (evita sangrar entre fatias) e interpolar manualmente pelo azul (`mix`). Remapear a entrada com `DOMAIN_MIN/MAX` antes de amostrar.
+- Cache em memória de no máximo 2 atlas; gerar o atlas em thread de background; consultar `GL_MAX_TEXTURE_SIZE` e falhar com mensagem amigável se necessário.
+
+### 6.4 Fonte do shader e compatibilidade
+
+- GLSL ES 1.00 compatível; `#ifdef GL_FRAGMENT_PRECISION_HIGH` para `highp`.
+- Um só fonte de fragment shader gerado por prefixo de `#define`/`#extension`:
+  - `INPUT_OES` (preview da câmera, `samplerExternalOES`, `#extension GL_OES_EGL_image_external : require`) e `INPUT_2D` (bitmap/Media3/decodificação).
+  - `QUALITY_LIGHT`, `QUALITY_VIDEO`, `QUALITY_PHOTO` controlam o número de amostras da suavização (ex.: ~8 / ~12 / ~24 amostras em espiral/Poisson).
+  - `HAS_LUT` liga/desliga o bloco da LUT (evita custo quando não há `.cube`).
+- Se a compilação do shader falhar: logar o `glGetShaderInfoLog`, cair para um shader de passagem (sem filtro) e mostrar aviso discreto. Nunca crashar.
+
+### 6.5 Fórmulas sugeridas (calibre visualmente em imagens de teste)
+
+- **Suavização:** raio espacial proporcional à menor dimensão da imagem (para o preview e a exportação terem aparência equivalente); peso da amostra = gaussiana espacial × gaussiana de diferença de cor (bilateral). Resultado final: `mix(original, suavizado, beauty * skinMask)`.
+- **Máscara de pele (YCrCb, BT.601 full-range, valores normalizados):** `Cr ≈ 0.52–0.68`, `Cb ≈ 0.30–0.50`, com bordas suaves via `smoothstep` (ajuste empírico). Extra opcional: reduzir a máscara em áreas muito escuras/estouradas.
+- **Exposição:** `c *= exp2(exposure)`. **Contraste:** `c = (c-0.5)*(1+contrast)+0.5`. **Calor:** ganho em R e B em sentidos opostos (ex.: `R *= 1+0.15*w`, `B *= 1-0.15*w`). **Saturação:** `mix(vec3(luma), c, 1+sat)`. **Fade:** `c = c*(1-0.12*fade) + 0.06*fade`.
+- **Granulação:** ruído por hash (`fract(sin(dot(...))*43758.5453)`), centrado em 0, amplitude ∝ `grain`, mais forte nos tons médios; uniform de tempo (`presentationTimeUs`) para animar em vídeo; semente fixa em foto.
+- **Vinheta:** `smoothstep` radial a partir do centro, corrigindo a razão de aspecto; escurece as bordas ∝ `vignette`.
+- `RecipeToUniforms`: função pura `FilterRecipe → FilterUniforms` (testável em JVM), com clamp de todos os valores.
+
+### 6.6 Os 7 presets de código (valores iniciais, ajustáveis; `FilterRecipe` com `lutId = null`)
+
+| id | Nome | Emoji | beauty | exposure | contrast | warmth | saturation | fade | grain | vignette |
+|---|---|---|---|---|---|---|---|---|---|---|
+| natural | Natural | 🌿 | 0.25 | 0.05 | 0.05 | 0.05 | 0.05 | 0 | 0 | 0 |
+| quente | Quente | ☀️ | 0.30 | 0.08 | 0.08 | 0.40 | 0.10 | 0.05 | 0 | 0.10 |
+| filme | Filme | 🎞️ | 0.15 | 0 | 0.15 | 0.15 | -0.10 | 0.25 | 0.35 | 0.25 |
+| suave | Suave | 🌸 | 0.55 | 0.12 | -0.10 | 0.10 | -0.05 | 0.15 | 0 | 0.05 |
+| noite | Noite | 🌙 | 0.30 | 0.20 | 0.15 | -0.15 | 0.10 | 0.05 | 0.10 | 0.30 |
+| vibrante | Vibrante | 🌈 | 0.20 | 0.05 | 0.20 | 0.05 | 0.40 | 0 | 0 | 0.10 |
+| pb | P&B | ⚫ | 0.20 | 0 | 0.25 | 0 | -1.00 | 0.10 | 0.25 | 0.20 |
+
+Os `.cube` embutidos (Gold 200, Film Style, Color Film, Fuji Portrait, Filmmaker, Nomad) e os importados aparecem no painel `🎨 Presets` como filtros de cor/tom (seção separada dos 7 presets), com slider de intensidade `0–100%`. Mexer em qualquer slider marca `presetId = null` (personalizado). Escolher um preset de código preserva a LUT atual (a menos que o usuário a remova).
+
+### 6.7 Componentes de renderização
+
+- `GlOffscreenContext`: EGL próprio (pbuffer), thread dedicada, usado por triagem e exportação de foto; reaproveitado entre chamadas; liberação garantida (`eglDestroySurface/Context`, `eglTerminate`).
+- `FilterRenderer`: recebe textura de entrada (OES ou 2D) + `FilterRecipe` + `FilterQuality`, renderiza em FBO ou surface. Programas cacheados por combinação (`INPUT_*`, `QUALITY_*`, `HAS_LUT`).
+
+---
+
+## 7. REGRAS DE SEGURANÇA E PERFORMANCE (obrigatórias)
+
+**Memória**
+- Nunca segure muitos bitmaps em RAM. Miniaturas de triagem: no máximo ~720 px no lado maior, salvas em disco (JPEG qualidade ~85, `cacheDir/frames/<videoId>/`) e servidas por `LruCache` limitado a ~1/8 da memória do app. Janela de ajuste fino (±0,5 s) usa miniaturas menores (~540 px) e também cache em disco/LRU.
+- Exportação de foto em resolução cheia: processar uma por vez, reciclar bitmaps, capturar `OutOfMemoryError` → tentar uma vez em resolução reduzida e avisar.
+- Antes de importar/exportar, checar espaço livre; erro amigável se faltar.
+
+**Recursos nativos**
+- Todo `MediaCodec`, `MediaExtractor`, `SurfaceTexture`, `Surface`, EGL e texturas/FBOs em `try/finally`; liberar em cancelamento de corrotina (`ensureActive()` no laço de decodificação).
+- O `SurfaceProcessor` do preview deve implementar `release()` corretamente, encerrar a thread de GL e liberar o EGL.
+- Nada de trabalho pesado na main thread. Decodificação em `Dispatchers.Default`/IO dedicado; GL em thread própria com `Handler`/executor de thread única.
+
+**Compatibilidade**
+- Consultar `CameraInfo`/`CameraCapabilities` antes de oferecer 4K e 60 fps (qualidades suportadas via `QualitySelector`/`Recorder`, faixas de FPS suportadas). Se a configuração pedida não for suportada ou o bind falhar → fallback automático para 1080p/30 com aviso.
+- Verificar `MediaCodecList` para o codec do vídeo antes de decodificar (inclusive vídeos importados de 10-bit/HEVC/HDR). Se não decodificar, mensagem clara ("Este vídeo usa um formato que o seu aparelho não consegue processar").
+- Lidar com **rotação**: ler `MediaFormat.KEY_ROTATION`/metadado do arquivo, aplicar na renderização (matriz de transformação do GL), não deixar fotos deitadas ou espelhadas. Tratar `KEY_CROP_*` e stride ao ler o plano Y.
+- Preview adaptativo: medir o tempo médio de frame; se passar de ~1,5× o orçamento do FPS, reduzir `QUALITY_LIGHT` (menos amostras de suavização) e, se persistir, desligar a suavização no preview (a exportação continua completa). Mostrar discretamente "preview simplificado".
+- Gravar sempre SDR/Rec.709 8 bits (`DynamicRange.SDR`). Importado em HDR: avisar que as cores podem ficar diferentes.
+
+**Robustez**
+- `.cube` malformado, arquivo vazio, 1D, truncado, gigante: nunca crashar.
+- Reconciliar `library.json` com os arquivos reais ao abrir o app (remover entradas cujo arquivo sumiu; ignorar arquivos órfãos sem quebrar).
+- Toda escrita em MediaStore usa `IS_PENDING` (API 29+) e é revertida (delete do URI) em caso de falha. API 26–28: gravar em `Pictures/Fotos Fáceis` e chamar `MediaScannerConnection.scanFile`.
+- Logs com tag por módulo; nada de dados pessoais em log.
+
+---
+
+## 8. TELAS E COMPORTAMENTO
+
+### 8.1 📷 Câmera (tela inicial, tema escuro)
+- CameraX `Preview` + `VideoCapture` (`Recorder`), frontal/traseira. Gravação em `getExternalFilesDir(Environment.DIRECTORY_MOVIES)` (não aparece na galeria). Nome: `CLIP_yyyyMMdd_HHmmss.mp4`.
+- Padrão **1080p / 30 fps**, bitrate alto (`Recorder.Builder().setTargetVideoEncodingBitRate(...)`, ex. ~20–25 Mbps em 1080p30; proporcional em 60 fps/4K).
+- Seletores rápidos: `30 / 60 fps` e `1080p / 4K` (só habilitados se suportados). 60 fps via `VideoCapture.Builder().setTargetFrameRate(Range)` verificando as faixas suportadas.
+- Slider vertical de exposição (`cameraControl.setExposureCompensationIndex`, limitado ao `exposureState.exposureCompensationRange`).
+- Botão 🎨 abre o painel deslizante (bottom sheet): presets de código, LUTs embutidas/importadas, slider de intensidade da LUT e todos os sliders ao vivo.
+- Opção "Espelhar selfie no arquivo" (padrão desligada; o preview da frontal continua espelhado como o usuário espera).
+- **Preview com filtro SEM filtrar o vídeo:** implemente um `CameraEffect` com `targets = CameraEffect.PREVIEW` (apenas Preview) e um `SurfaceProcessor` próprio que renderiza com `FilterRenderer` (`INPUT_OES`, `QUALITY_LIGHT`). Adicione-o via `UseCaseGroup`. `VideoCapture` NÃO entra nos targets do efeito, então grava limpo. Use `SurfaceOutput.updateTransformMatrix` para respeitar rotação/espelhamento. Se esse caminho se mostrar inviável após tentativa séria, use o plano B: `Preview.SurfaceProvider` customizado com `SurfaceTexture` + `GLSurfaceView`, lidando manualmente com `SurfaceRequest.TransformationInfo`. Registre qual caminho foi adotado e por quê.
+- Ao finalizar a gravação (`VideoRecordEvent.Finalize`): ler metadados (`VideoInfoReader`), gerar miniatura de capa, salvar `VideoEntry` com a receita vigente nesse momento. Tratar erro de finalização.
+- Indicador de tempo gravado, botão de gravar/parar, troca de câmera, estado de "processando" ao finalizar.
+
+### 8.2 🎞️ Vídeos (biblioteca interna)
+- Lista com miniatura, duração, data e nome do preset/LUT associado. Botão **importar da galeria** com `ActivityResultContracts.PickVisualMedia` (`VideoOnly`), sem permissões; copiar o arquivo para a pasta privada com progresso (e checagem de espaço) e criar `VideoEntry` com `source = IMPORTED`.
+- Ao abrir um vídeo: ações claras **Extrair fotos** e **Exportar vídeo com filtro** (com opção de trocar preset/sliders/LUT antes, reutilizando o painel 🎨 sobre um quadro de pré-visualização), além de **🗑️ Apagar vídeo bruto** (com diálogo de confirmação) para liberar espaço.
+
+### 8.3 🖼️ Escolher (triagem rápida)
+- A aba mostra "continuar última triagem" (se houver) e a lista de vídeos para escolher. A triagem de um vídeo abre a tela de cards.
+- **Extração** com `MediaExtractor` + `MediaCodec` sequenciais (sem `getFrameAtTime`): formato `COLOR_FormatYUV420Flexible`, ler o plano Y via `codec.getOutputImage()` respeitando `rowStride`/`pixelStride`/`cropRect`.
+- **Nitidez:** Variância do Laplaciano (kernel de 4 vizinhos) no plano Y reduzido (~480 px de largura, por média de blocos para suprimir ruído). Calcular em todos os quadros (ou em 1 a cada 2 em vídeos de 60 fps/4K) e escolher o **mais nítido por janela de tempo** de ~0,75 s (configurável entre 0,5–1 s). Descartar janelas cuja melhor pontuação seja menor que ~50% da mediana das melhores pontuações (relaxar se sobrarem menos de 5 candidatas). Limite de ~120 candidatas por vídeo.
+- Pipeline em streaming (`Flow`): as primeiras candidatas aparecem enquanto a análise continua, com barra de progresso e botão cancelar.
+- **Cards com swipe:** direita = adicionar à seleção, esquerda = descartar, **toque longo = mostrar sem filtro** enquanto segura; botão desfazer; contador "x selecionadas". Exibir a miniatura limpa passada pelo `FilterRenderer` offscreen (`QUALITY_LIGHT`), cacheando o resultado por (frame + hash da receita).
+- **Ajuste fino:** barra de `-0,5 s` a `+0,5 s` em passos de 1 quadro ao redor do instante da candidata (decodificar a janela uma vez, miniaturas pequenas em cache). Atualiza o `timestampUs` escolhido.
+- **Exportação em lote:** botão 💾 exporta as fotos selecionadas em **resolução máxima do vídeo**, com filtro completo (`QUALITY_PHOTO`), JPEG qualidade ~95, para `Pictures/Fotos Fáceis` via MediaStore. Quadro exato: `seekTo(SEEK_TO_PREVIOUS_SYNC)` e decodificar até `presentationTimeUs >= alvo` usando o padrão do `ExtractMpegFramesTest` do AOSP (decodificar para `SurfaceTexture`, `releaseOutputBuffer(render=true)` só no quadro-alvo, FBO, `glReadPixels`), aplicando a rotação correta. Barra de progresso, cancelamento, resumo final ("12 fotos salvas").
+- A seleção é persistida na `VideoEntry` (sobrevive a fechar o app). Botão 🎨 na tela para ajustar a receita do vídeo.
+
+### 8.4 ⚙️ Ajustes
+- Padrões de gravação: resolução (1080p/4K), FPS (30/60), qualidade/bitrate (Normal/Alta/Máxima), espelhar selfie.
+- **Meus arquivos `.cube` (Filtros importados):** contadores "embutidos: X / importados: Y"; botão **Importar `.cube`** com SAF (`ActivityResultContracts.OpenDocument`, MIME `*/*`); validar com o parser (mensagem amigável em caso de erro); copiar para `filesDir/luts/<uuid>.cube`; pedir/editar o nome; listar, renomear e excluir os importados (metadados em JSON); aparecem imediatamente no seletor 🎨 Presets. Embutidos são somente leitura.
+- **Limpeza de espaço:** mostrar o tamanho total dos vídeos brutos, listar takes (ordenados por tamanho/data, marcando "já exportado"), apagar selecionados ou "apagar todos os já exportados", e limpar o cache de miniaturas.
+- **Diagnóstico (pequeno):** versão do OpenGL ES, `GL_MAX_TEXTURE_SIZE`, suporte a `GL_OES_EGL_image_external`, qualidades/FPS suportados pelas câmeras. Útil para depurar aparelhos.
+- **Sobre:** versão do app, crédito "Filtros `.cube` embutidos por Presetpro (código aberto)", link do repositório no GitHub.
+
+---
+
+## 9. MARCOS EXECUTÁVEIS
+
+Ao final de CADA etapa: build + testes unitários + lint. Se falhar, corrija antes de avançar. Marque o que foi verificado. Ao final de cada MARCO, repita `BUILD SUCCESSFUL` + caminho completo do `app-debug.apk`.
+
+### PASSO 0: Ambiente de build
+Execute a seção "PASSO 0" integralmente. Só avance quando um `assembleDebug` real passar (ou o CI estiver pronto no caso do item 0.8).
+
+### MVP 1: Gravar com filtro ao vivo + biblioteca
+
+**1.1 Esqueleto do projeto**
+- Gradle (Kotlin DSL), `libs.versions.toml`, tema escuro M3, `strings.xml` pt-BR, navegação com 4 abas (📷 🎞️ 🖼️ ⚙️) com telas placeholder, manifest, permissões, `.gitignore` padrão Android (incluindo `local.properties` e `tools/env.*`).
+- ✅ Pronto quando: `assembleDebug` passa e o app abre com as 4 abas (valide pelo build; eu abro no celular).
+
+**1.2 Dados e receitas**
+- `Adjustments`, `FilterRecipe`, `Presets` (7), `LibraryRepository` (JSON atômico + Mutex), `SettingsRepository` (DataStore), reconciliação com disco.
+- Testes: serialização ida-e-volta, presets dentro dos limites, `RecipeToUniforms` com clamp, escrita atômica.
+- ✅ Pronto quando: testes verdes.
+
+**1.3 Parser `.cube` e LUTs embutidas**
+- `CubeParser` (Kotlin puro), `LutAtlas`, `LutRepository` carregando `assets/luts/` + `luts.json`. Execute o fluxo da seção 1.2 (leitura dos caminhos, validação, cópia, normalização). A pergunta da seção 1.3 (aviso antes do commit) é feita antes do primeiro commit.
+- Testes com fixtures: 17 e 33 válidos, com `DOMAIN_MIN/MAX`, comentários/linhas em branco, CRLF e BOM, 1D (erro), sem `LUT_3D_SIZE`, truncado, linha inválida, tamanho inválido, vazio. Mais `AssetsLutValidationTest` sobre as LUTs reais.
+- ✅ Pronto quando: testes verdes e relatório por arquivo `.cube` entregue; pasta de LUTs vazia ainda compila e roda.
+
+**1.4 Motor GL**
+- `ShaderSource` (variantes), `ShaderProgram`, `GlOffscreenContext`, `FilterRenderer`. Tela de depuração (escondida em Ajustes → Diagnóstico) que renderiza um bitmap de teste com a receita atual em LIGHT e PHOTO.
+- Verificar (por revisão de código e testes puros; a verificação visual será minha, no celular): `RecipeToUniforms` correto; LUT com intensidade 0% = sem LUT; falha de shader cai no passthrough sem crashar; EGL liberado nos caminhos de erro. Liste o que eu devo olhar no celular.
+- ✅ Pronto quando: build passa e a lista de checagem visual foi entregue.
+
+**1.5 Câmera + preview com filtro + gravação limpa**
+- Permissões, CameraX, `CameraEffect`/`SurfaceProcessor` (apenas Preview), gravação, seletores 30/60 e 1080p/4K com checagem de suporte e fallback, slider de exposição, painel 🎨 completo, salvamento da `VideoEntry`.
+- Garanta por construção que o `VideoCapture` não está nos targets do efeito. Liste testes manuais: o preview mostra o filtro, **o arquivo gravado NÃO tem filtro**, frontal e traseira com orientação correta, sem crash ao girar/trocar de app, recursos liberados ao sair da tela.
+- ✅ Pronto quando: build passa e a lista de testes manuais foi entregue.
+
+**1.6 Biblioteca de vídeos**
+- Lista, miniatura, duração, preset associado, tela de detalhe (botões "Extrair fotos" e "Exportar vídeo" presentes mas ainda inativos), 🗑️ apagar bruto com confirmação.
+- ✅ Pronto quando: `assembleDebug` + testes + lint verdes. Entregue o resumo do MVP 1, o caminho do `app-debug.apk` e a lista de testes manuais.
+
+### MVP 2: Triagem e fotos
+
+**2.1 Extração e nitidez**
+- `FrameExtractor` (Extractor+Codec sequencial, plano Y, rotação/crop/stride), `SharpnessScorer`, janelas de tempo, `FrameCache` (disco + LRU), `Flow` de candidatas com cancelamento.
+- Testes: `SharpnessScorer` com imagens sintéticas (nítida > borrada), seleção por janela, limites do cache.
+- Verificar por código: sem acúmulo de bitmaps, cancelar libera codec/extractor.
+
+**2.2 Tela Escolher**
+- Cards com swipe, toque longo (sem filtro), desfazer, contador, persistência da seleção, aba 🖼️ com "continuar última triagem".
+
+**2.3 Ajuste fino**
+- Janela ±0,5 s com passo de 1 quadro, atualização do `timestampUs`.
+
+**2.4 Exportação de fotos em resolução cheia**
+- `PhotoExporter` (decodificação até o quadro exato, GL FBO, `QUALITY_PHOTO`, JPEG, MediaStore com `IS_PENDING`), progresso, cancelamento, contagem em `exportedPhotos`.
+- Liste testes manuais: orientação e espelhamento corretos, resolução igual à do vídeo, foto no álbum "Fotos Fáceis", vídeos 1080p e 4K, vídeo em retrato.
+
+**2.5 Importar vídeo da galeria**
+- Photo Picker, cópia com progresso/espaço, `VideoEntry` com `IMPORTED`, aviso de formato não suportado.
+- ✅ Pronto quando: fluxo gravar/importar → triar → exportar fotos está implementado de ponta a ponta; build/testes/lint verdes. Entregue o resumo, o caminho do `app-debug.apk` e a lista de testes manuais.
+
+### MVP 3: Exportar vídeo, Ajustes completos e distribuição
+
+**3.1 Exportação de vídeo com filtro (Media3)**
+- `Transformer` + `EditedMediaItem` com `Effects(audioProcessors = emptyList(), videoEffects = [seu GlEffect])`. Implemente o `GlEffect` com `BaseGlShaderProgram` reutilizando o `FilterRenderer` (`INPUT_2D`, `QUALITY_VIDEO`, uniform de tempo = `presentationTimeUs`, LUT como segunda textura). Confira as assinaturas na versão do Media3 instalada.
+- Áudio original preservado (sem processadores de áudio). Saída H.264 (`MimeTypes.VIDEO_H264`) por compatibilidade, bitrate configurável (`DefaultEncoderFactory` + `VideoEncoderSettings`). `Transformer` roda com `Looper` (main); progresso via `getProgress(ProgressHolder)` com polling; botão cancelar.
+- Escrever primeiro em `cacheDir/export/` e depois copiar para `Movies/Fotos Fáceis` via MediaStore; apagar o temporário.
+- Recomendado: serviço em primeiro plano mínimo (com notificação) durante a exportação para sobreviver ao app em segundo plano; consulte a documentação para o `foregroundServiceType` correto (ex.: `mediaProcessing` no Android 15+; `dataSync` como alternativa em versões anteriores).
+- Liste testes manuais: o vídeo exportado tem filtro e áudio, mantém orientação e FPS, abre no player e na galeria.
+
+**3.2 Ajustes completos**
+- Padrões de gravação aplicados à câmera, importação de `.cube` via SAF (validar, copiar, nomear, renomear, excluir, aparecer no 🎨), limpeza de espaço, Diagnóstico, Sobre.
+- Testes: normalização de nomes, repositório de LUTs importadas, cálculo de espaço.
+
+**3.3 Polimento e robustez**
+- Ativar R8/shrink e garantir que o `assembleRelease` compila (regras de keep para kotlinx-serialization e Media3 se necessário). Revisar estados vazios, mensagens de erro, rotação/ciclo de vida e vazamentos de recursos. Entregue a lista de testes manuais do APK release para o meu celular.
+
+**3.4 README e CI (seções 10 e 11)**
+- Antes de commitar: **faça a confirmação das LUTs** (seção 1.3).
+- ✅ Pronto quando: `assembleRelease` passa, README completo, workflow validado (sintaxe revisada). Entregue a checklist final de testes manuais e o caminho final dos APKs.
+
+---
+
+## 10. README.md (gerar pronto para o GitHub, em pt-BR)
+
+Inclua: título "📸 Fotos Fáceis" com descrição curta; "Como funciona" (arquitetura não-destrutiva em 4 linhas); funcionalidades por tela; capturas de tela (placeholders); requisitos (Android 8.0+, câmera); **instalação por APK** (baixar em Releases em `https://github.com/francoestaile/fotos-faceis/releases`, permitir "fontes desconhecidas"); permissões e por que cada uma é pedida; como adicionar/importar `.cube` (formato 3D, tamanhos, dica de onde conseguir LUTs gratuitas, aviso de licença); **créditos dos filtros embutidos (Presetpro, código aberto)** e a licença correspondente se eu confirmar; como compilar localmente (Windows: `gradlew.bat assembleDebug`; Linux/macOS: `./gradlew assembleDebug`; mencionar JDK 17+ e Android SDK por linha de comando, sem Android Studio); estrutura de pacotes; privacidade (100% offline, sem rastreio, sem rede); limitações conhecidas (HDR importado, 4K/60 depende do aparelho); nota sobre LUTs não publicadas (somente se houver `.gitignore`); licença do projeto (pergunte-me qual); seção de contribuições curta.
+
+## 11. GITHUB ACTIONS (também é a alternativa de build na nuvem)
+
+Criar `.github/workflows/build.yml` (de preferência já no MVP 1, para servir de plano B do Passo 0.8):
+- Gatilhos: `push` e `pull_request` na branch principal → rodar testes e compilar o **`app-debug.apk`**, enviando-o como artefato (`actions/upload-artifact`) com o nome `app-debug-apk`; tag `v*` → gerar APK release e criar Release. Permitir também `workflow_dispatch` (rodar manualmente).
+- Passos: `actions/checkout`, `actions/setup-java` (JDK compatível com o AGP, Temurin), `gradle/actions/setup-gradle`, `./gradlew testDebugUnitTest assembleDebug`, e no caso de tag `./gradlew assembleRelease`. Dê permissão de execução ao `gradlew` (`chmod +x`). Use as versões principais mais recentes e confirmadas das actions. O runner do GitHub já traz o Android SDK; confira o necessário (platform/build-tools) e aceite licenças se preciso.
+- Assinatura do release: keystore em **GitHub Secrets** (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`), decodificado em runtime para um arquivo temporário e lido pelo `signingConfigs` via variáveis de ambiente. NUNCA commitar o keystore. Se os secrets não existirem, o workflow gera apenas o APK de debug e avisa.
+- Publicar o APK com `softprops/action-gh-release` (ou equivalente) em Releases + `upload-artifact`.
+- Documentar no README como baixar o `app-debug.apk` do Actions (aba Actions → execução → Artifacts) e como gerar o keystore e cadastrar os secrets.
+- Lembrete: se alguma LUT estiver no `.gitignore`, o APK do CI não a inclui.
+
+---
+
+## 12. MELHORIAS FUTURAS (fora do MVP: NÃO implementar agora)
+
+- MediaPipe Face Landmarker offline: descartar automaticamente quadros com olhos fechados; proteger olhos, boca e sobrancelhas da suavização com máscara precisa.
+- Detecção de sorriso e ranking de "melhor expressão" na triagem.
+- Rastreamento de rosto para suavização e vinheta centradas no rosto.
+- Exportação de GIF/boomerang curto a partir de trechos.
+- Modo paisagem completo e tablets.
+- Atalho/widget de gravação rápida; temporizador e contagem regressiva.
+- Compartilhamento direto (share sheet) das fotos exportadas.
+- Backup/restauração das receitas e LUTs importadas.
+- Mais controles: nitidez, tom de pele, realce/sombra, curvas.
+
+---
+
+## 13. CHECKLIST FINAL ANTES DE ME ENTREGAR
+
+- [ ] Passo 0 concluído: JDK + SDK mínimo portáteis, `local.properties`, `gradle.properties` conservador, wrapper, `tools/env.*`; ou o item 0.8 reportado com o CI pronto.
+- [ ] `assembleDebug` terminou com `BUILD SUCCESSFUL` e o caminho completo de `app/build/outputs/apk/debug/app-debug.apk` foi exibido.
+- [ ] `assembleRelease`, `testDebugUnitTest`, `lintDebug` passando.
+- [ ] Nenhum emulador, AVD, system-image ou Android Studio foi instalado.
+- [ ] Vídeo gravado sem filtro queimado (por construção do `CameraEffect` só no Preview); preview com filtro; receita salva.
+- [ ] LUTs `.cube` (até 6 reais) lidas dos caminhos informados, validadas, copiadas, normalizadas e com nomes pt-BR; arquivo `._...` tratado; app funciona com pasta vazia.
+- [ ] Confirmação sobre publicação/`.gitignore` das LUTs feita e respondida antes do commit; créditos "Presetpro" no README e na tela Sobre.
+- [ ] Triagem sem risco de `OutOfMemoryError`; extração sem `getFrameAtTime` em loop.
+- [ ] Fotos em resolução cheia salvas em `Pictures/Fotos Fáceis`, orientação correta.
+- [ ] Vídeo exportado com filtro e áudio original.
+- [ ] Importação de vídeo (Photo Picker) e de `.cube` (SAF) implementadas; `.cube` inválido gera mensagem amigável.
+- [ ] Recursos liberados (EGL, MediaCodec, Extractor, Surface) em todos os caminhos, inclusive cancelamento e erro.
+- [ ] README completo e workflow de CI criados (com `app-debug.apk` como artefato).
+- [ ] Lista de testes manuais para o meu celular entregue.

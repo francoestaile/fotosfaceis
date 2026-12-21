@@ -1,0 +1,19 @@
+*.iml
+.gradle/
+/local.properties
+/tools/env.ps1
+/tools/env.sh
+.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+**/build/
+*.hprof
+.kotlin/
+
+# LUTs .cube de terceiros: não são redistribuídas no repositório (o app funciona sem elas;
+# para habilitá-las, coloque os arquivos localmente em app/src/main/assets/luts/)
+app/src/main/assets/luts/*.cube

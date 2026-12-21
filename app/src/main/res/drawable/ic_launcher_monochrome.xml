@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Versão monocromática (tintada pelo sistema, Android 13+): contorno do celular,
+         aro da lente, ponto central, alto-falante e faísca cheia. -->
+
+    <!-- Contorno do celular (retângulo arredondado x 38..66, y 30..80, raio 7, traço 4) -->
+    <path
+        android:pathData="M45,30 H59 A7,7 0 0 1 66,37 V73 A7,7 0 0 1 59,80 H45 A7,7 0 0 1 38,73 V37 A7,7 0 0 1 45,30 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+
+    <!-- Alto-falante -->
+    <path
+        android:pathData="M49.5,34.5 H54.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
+
+    <!-- Aro da lente (círculo r 8 em 52,55) -->
+    <path
+        android:pathData="M44,55 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+
+    <!-- Centro da lente (círculo r 2.6 em 52,55) -->
+    <path
+        android:pathData="M49.4,55 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- Faísca de 4 pontas (centro 76,32) -->
+    <path
+        android:pathData="M76,24 Q77.3,30.7 84,32 Q77.3,33.3 76,40 Q74.7,33.3 68,32 Q74.7,30.7 76,24 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>
